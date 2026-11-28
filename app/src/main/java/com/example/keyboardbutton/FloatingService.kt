@@ -43,7 +43,7 @@ class FloatingService : Service() {
     }
 
     private fun overlayType(): Int = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-
+    // ---- part 2 ----
     private fun addButton() {
         val size = (56 * resources.displayMetrics.density).toInt()
         val bg = GradientDrawable()
@@ -100,7 +100,7 @@ class FloatingService : Service() {
         wm.addView(btn, params)
         button = btn
     }
-
+    // ---- part 3 ----
     private fun showKeyboard() {
         if (inputBar != null) {
             hideKeyboard()
@@ -112,4 +112,54 @@ class FloatingService : Service() {
         edit.setTextColor(Color.BLACK)
         edit.setBackgroundColor(Color.WHITE)
         edit.setPadding(32, 24, 32, 24)
-        edit.imeOptions = EditorIn
+        edit.imeOptions = EditorInfo.IME_ACTION_DONE
+        edit.setOnEditorActionListener { _, _, _ ->
+            hideKeyboard()
+            true
+        }
+
+        val root = FrameLayout(this)
+        root.setBackgroundColor(Color.WHITE)
+        root.addView(edit)
+
+        val flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayType(),
+            flags,
+            PixelFormat.TRANSLUCENT
+        )
+        params.gravity = Gravity.BOTTOM
+        params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        wm.addView(root, params)
+        inputBar = root
+
+        edit.requestFocus()
+        edit.post {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+    // ---- part 4 ----
+    private fun hideKeyboard() {
+        val bar = inputBar
+        if (bar != null) {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.hideSoftInputFromWindow(bar.windowToken, 0)
+            wm.removeView(bar)
+        }
+        inputBar = null
+    }
+
+    override fun onDestroy() {
+        hideKeyboard()
+        val btn = button
+        if (btn != null) {
+            wm.removeView(btn)
+        }
+        button = null
+        super.onDestroy()
+    }
+}
+    
