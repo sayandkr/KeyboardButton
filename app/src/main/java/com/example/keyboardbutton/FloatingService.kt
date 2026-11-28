@@ -13,7 +13,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
-import kotlin.math.abs
 
 class FloatingService : Service() {
 
@@ -43,46 +42,74 @@ class FloatingService : Service() {
         startForeground(1, n)
     }
 
-    private fun overlayType() = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+    private fun overlayType(): Int = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
 
     private fun addButton() {
         val size = (56 * resources.displayMetrics.density).toInt()
-        val bg = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(Color.parseColor("#CC1A73E8"))
-        }
-        val btn = TextView(this).apply {
-            text = "⌨"
-            textSize = 24f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            background = bg
-            elevation = 8f
-        }
+        val bg = GradientDrawable()
+        bg.shape = GradientDrawable.OVAL
+        bg.setColor(Color.parseColor("#CC1A73E8"))
+
+        val btn = TextView(this)
+        btn.text = "⌨"
+        btn.textSize = 24f
+        btn.setTextColor(Color.WHITE)
+        btn.gravity = Gravity.CENTER
+        btn.background = bg
+        btn.elevation = 8f
+
+        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         val params = WindowManager.LayoutParams(
-            size, size, overlayType(),
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = 24
-            y = 400
-        }
+            size, size, overlayType(), flags, PixelFormat.TRANSLUCENT
+        )
+        params.gravity = Gravity.TOP or Gravity.START
+        params.x = 24
+        params.y = 400
 
         // Drag to move, tap to open keyboard
-        var startX = 0; var startY = 0
-        var touchX = 0f; var touchY = 0f
+        var startX = 0
+        var startY = 0
+        var touchX = 0f
+        var touchY = 0f
         var moved = false
         val slop = ViewConfiguration.get(this).scaledTouchSlop
+
         btn.setOnTouchListener { _, e ->
-            when (e.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    startX = params.x; startY = params.y
-                    touchX = e.rawX; touchY = e.rawY
-                    moved = false
+            if (e.action == MotionEvent.ACTION_DOWN) {
+                startX = params.x
+                startY = params.y
+                touchX = e.rawX
+                touchY = e.rawY
+                moved = false
+            } else if (e.action == MotionEvent.ACTION_MOVE) {
+                val dx = (e.rawX - touchX).toInt()
+                val dy = (e.rawY - touchY).toInt()
+                if (dx * dx + dy * dy > slop * slop) {
+                    moved = true
                 }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = (e.rawX - touchX).toInt()
-                    val dy = (e.rawY - touchY).toInt()
-                    if (abs(dx) > slop || abs
+                params.x = startX + dx
+                params.y = startY + dy
+                wm.updateViewLayout(btn, params)
+            } else if (e.action == MotionEvent.ACTION_UP) {
+                if (!moved) {
+                    showKeyboard()
+                }
+            }
+            true
+        }
+        wm.addView(btn, params)
+        button = btn
+    }
+
+    private fun showKeyboard() {
+        if (inputBar != null) {
+            hideKeyboard()
+            return
+        }
+
+        val edit = EditText(this)
+        edit.hint = "Type here…"
+        edit.setTextColor(Color.BLACK)
+        edit.setBackgroundColor(Color.WHITE)
+        edit.setPadding(32, 24, 32, 24)
+        edit.imeOptions = EditorIn
