@@ -1,41 +1,40 @@
-package com.example.keyboardbutton
+            }
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.BOTTOM
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+        }
+        wm.addView(root, params)
+        inputBar = root
 
-import android.app.*
-import android.content.Context
-import android.content.Intent
-import android.graphics.Color
-import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
-import android.os.IBinder
-import android.view.*
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
-import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.TextView
-import kotlin.math.abs
-
-class FloatingService : Service() {
-
-    private lateinit var wm: WindowManager
-    private var button: TextView? = null
-    private var inputBar: FrameLayout? = null
-
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    override fun onCreate() {
-        super.onCreate()
-        wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        startAsForeground()
-        addButton()
+        edit.requestFocus()
+        edit.post {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
-    private fun startAsForeground() {
-        val channelId = "kb_button"
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(channelId, "Keyboard button", NotificationManager.IMPORTANCE_MIN)
-        )
-        val n = Notification.Builder(this, channelId)
-            .setContentTitle("Keyboard button is active")
-            .setSmallIcon(android.R.drawable.ic_menu_edit)
+    private fun hideKeyboard() {
+        inputBar?.let {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.hideSoftInputFromWindow(it.windowToken, 0)
+            wm.removeView(it)
+        }
+        inputBar = null
+    }
+
+    override fun onDestroy() {
+        hideKeyboard()
+        button?.let { wm.removeView(it) }
+        button = null
+        super.onDestroy()
+    }
+}
